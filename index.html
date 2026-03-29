@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Image Resizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pica/9.0.1/pica.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        /* Custom scrollbar and minor tweaks for a minimalist feel */
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex flex-col items-center py-10 text-gray-800">
+
+    <div class="w-full max-w-4xl px-4">
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-bold text-gray-900 mb-2">Image Resizer</h1>
+            <p class="text-gray-500 text-sm">Upload, resize, and convert your images with ease.</p>
+        </header>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col md:flex-row">
+            
+            <!-- Left Panel: Preview & Upload -->
+            <div class="md:w-1/2 p-6 border-b md:border-b-0 md:border-r border-gray-100 flex flex-col items-center justify-center bg-gray-50/50">
+                <div id="drop-zone" class="w-full h-64 border-2 border-dashed border-gray-300 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition-colors">
+                    <svg class="w-10 h-10 text-gray-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    <p class="text-sm text-gray-600 font-medium">Click or drag image to upload</p>
+                    <p class="text-xs text-gray-400 mt-1">Supports JPG, PNG, WEBP, BMP, etc.</p>
+                    <input type="file" id="file-input" class="hidden" accept="image/*">
+                </div>
+                
+                <div id="preview-container" class="hidden w-full flex flex-col items-center">
+                    <div class="relative w-full h-64 bg-gray-100 rounded-xl overflow-hidden flex items-center justify-center cursor-pointer group" id="preview-click-zone" title="Click to upload new image">
+                        <img id="image-preview" src="" alt="Preview" class="max-w-full max-h-full object-contain group-hover:opacity-75 transition-opacity">
+                        <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                            <span class="bg-black/50 text-white text-xs px-3 py-1.5 rounded-full font-medium shadow-sm backdrop-blur-sm">Upload New</span>
+                        </div>
+                    </div>
+                    <button id="btn-change-image" class="mt-4 text-sm text-red-500 hover:text-red-700 font-medium transition-colors">Clear Image</button>
+                    <p id="original-info" class="text-xs text-gray-500 mt-2 text-center"></p>
+                </div>
+            </div>
+
+            <!-- Right Panel: Controls -->
+            <div class="md:w-1/2 p-6 flex flex-col relative" id="controls-panel" style="opacity: 0.5; pointer-events: none;">
+                
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">Resize Options</h3>
+
+                <!-- Dimensions -->
+                <div class="flex items-end gap-3 mb-5">
+                    <div class="flex-1">
+                        <label class="block text-xs font-medium text-gray-500 mb-1">Width (px)</label>
+                        <input type="number" id="input-width" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow" placeholder="Width" min="1">
+                    </div>
+                    <div class="flex items-center justify-center pb-2">
+                        <button id="btn-lock-ratio" class="text-gray-400 hover:text-blue-600 transition-colors focus:outline-none" title="Lock Aspect Ratio">
+                            <!-- Locked Icon -->
+                            <svg id="icon-locked" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                            <!-- Unlocked Icon -->
+                            <svg id="icon-unlocked" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"></path></svg>
+                        </button>
+                    </div>
+                    <div class="flex-1">
+                        <label class="block text-xs font-medium text-gray-500 mb-1">Height (px)</label>
+                        <input type="number" id="input-height" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow" placeholder="Height" min="1">
+                    </div>
+                </div>
+
+                <!-- Scale Slider -->
+                <div class="mb-5">
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="block text-xs font-medium text-gray-500">Scale</label>
+                        <span id="scale-value" class="text-xs font-semibold text-gray-700">100%</span>
+                    </div>
+                    <input type="range" id="slider-scale" min="1" max="500" value="100" class="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                    <div class="flex justify-between text-[10px] text-gray-400 mt-1">
+                        <span>1%</span>
+                        <span>100%</span>
+                        <span>500%</span>
+                    </div>
+                </div>
+
+                <!-- Upscale Toggle -->
+                <div class="mb-6">
+                    <label class="flex items-center cursor-pointer">
+                        <div class="relative">
+                            <input type="checkbox" id="check-upscale" class="sr-only">
+                            <div class="block bg-gray-200 w-10 h-6 rounded-full transition-colors toggle-bg"></div>
+                            <div class="dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform transform"></div>
+                        </div>
+                        <div class="ml-3">
+                            <span class="text-sm font-medium text-gray-700">High Quality Upscale</span>
+                            <p class="text-[10px] text-gray-500">Use Pica engine for better quality when magnifying</p>
+                        </div>
+                    </label>
+                </div>
+
+                <hr class="border-gray-100 mb-5">
+
+                <!-- Export Options -->
+                <div class="mb-6">
+                    <label class="block text-xs font-medium text-gray-500 mb-2">Export Format</label>
+                    <select id="select-format" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white transition-shadow">
+                        <option value="image/jpeg">JPG</option>
+                        <option value="image/png">PNG</option>
+                        <option value="image/webp">WEBP</option>
+                        <option value="image/bmp">BMP</option>
+                        <option value="application/pdf">PDF</option>
+                    </select>
+                </div>
+
+                <!-- Save Button -->
+                <div class="mt-auto">
+                    <button id="btn-save" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg shadow-sm transition-colors focus:ring-4 focus:ring-blue-500/30 flex justify-center items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        Save Image
+                    </button>
+                </div>
+
+                <!-- Loading Overlay -->
+                <div id="loading-overlay" class="absolute inset-0 bg-white/80 rounded-r-2xl hidden flex-col items-center justify-center z-10">
+                    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2"></div>
+                    <p class="text-sm text-gray-600 font-medium">Processing...</p>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <style>
+        /* Toggle Switch Styles */
+        input:checked ~ .toggle-bg { background-color: #2563eb; } /* blue-600 */
+        input:checked ~ .dot { transform: translateX(100%); }
+    </style>
+
+    <script src="app.js"></script>
+</body>
+</html>
